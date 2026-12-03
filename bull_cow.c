@@ -6,12 +6,14 @@
 sbit LCD_RS = P1 ^ 0;
 sbit LCD_RW = P1 ^ 1;
 sbit LCD_E = P1 ^ 2;
+sbit SPK    = P3 ^ 4;
 
 void delay(unsigned int t);
 void delay_us(unsigned int t);
 void write_data_LCD(char WDLCD);
 void write_command_LCD(char WCLCD);
 void LCD_init(void);
+void restart(void);
 unsigned char getKB(unsigned char var);
 
 unsigned char que[4]=' ';
@@ -24,7 +26,7 @@ unsigned char a,b,c,x,y,z,start=0,c1=0,c2=0;
 char m0=0, s1=0;
 char i, value;
 
-// ³q°Tª¬ºAºX¼Ð
+// é€šè¨Šç‹€æ…‹æ——æ¨™
 char ack_flag = 0;
 char nack_flag = 0;
 
@@ -79,6 +81,8 @@ void main(void)
                         {
                             SBUF='s';
                             start=1;
+													  write_command_LCD(0x8F);
+														write_data_LCD('Q');
                         }
                         delay(100);
                     }
@@ -86,8 +90,10 @@ void main(void)
                     {
                         if(start==0)
                         {
-                            write_command_LCD(0x01);
                             que[3]=que[2]; que[2]=que[1]; que[1]=que[0]; que[0]=0x00;
+														write_command_LCD(0x80 + ques - 1);
+														write_data_LCD(' ');
+														delay(5);
                             ques--;
                             if(ques<0) 
 															ques=0;
@@ -101,13 +107,11 @@ void main(void)
                         }
                         if(start==1 && s1==1)
                         {
-                            for(c=0;c<16;c++) 
-														{ 
-															write_command_LCD(0x80+c); 
-															write_data_LCD(' '); 
-															delay(2); 
-														}
+														
                             recei[3]=recei[2]; recei[2]=recei[1]; recei[1]=recei[0]; recei[0]=0x00;
+														write_command_LCD(0x80 + ques_r - 1);
+														write_data_LCD(' ');
+														delay(5);
                             ques_r--;
 														
                             if(ques_r<0) 
@@ -120,10 +124,10 @@ void main(void)
                         }
                     }
                     
-                    // µo°eºÝ¥[¤J CheckSum »P Timeout ­«¶Ç 
+                    // ç™¼é€ç«¯åŠ å…¥ CheckSum èˆ‡ Timeout é‡å‚³ 
                     if(getKB(tmp)=='F' && s1==1 && ques_r==4)
                     {
-                        char retry_count = 3; // ³Ì¦h­«¶Ç 3 ¦¸
+                        char retry_count = 3; // æœ€å¤šé‡å‚³ 3 æ¬¡
                         unsigned char checksum;
                         unsigned int timeout_counter;
                         
@@ -133,7 +137,7 @@ void main(void)
                             ack_flag = 0;
                             nack_flag = 0;
                             
-                            // µo°e 4 Bytes ¸ê®Æ¨Ã­pºâ XOR
+                            // ç™¼é€ 4 Bytes è³‡æ–™ä¸¦è¨ˆç®— XOR
                             for(x=0; x<4; x++)
                             {		
                                 SBUF = recei[x];
@@ -141,11 +145,11 @@ void main(void)
                                 delay(100);
                             }
                             
-                            // µo°e²Ä 5 Byte (CheckSum)
+                            // ç™¼é€ç¬¬ 5 Byte (CheckSum)
                             SBUF = checksum;
                             delay(100);
                             
-                            // Timeout µ¥«Ý¾÷¨î (µ¥«Ý±µ¦¬ºÝ¦^¶Ç ACK/NACK)
+                            // Timeout ç­‰å¾…æ©Ÿåˆ¶ (ç­‰å¾…æŽ¥æ”¶ç«¯å›žå‚³ ACK/NACK)
                             timeout_counter = 30000; 
                             while(timeout_counter > 0)
                             {
@@ -153,12 +157,12 @@ void main(void)
                                 timeout_counter--;
                             }
                             
-                            // §PÂ_¶Ç¿éµ²ªG
+                            // åˆ¤æ–·å‚³è¼¸çµæžœ
                             if(ack_flag == 1) {
-                                break; // ¦¨¥\¦¬¨ì ACK¡A¸õ¥X­«¶Ç°j°é
+                                break; // æˆåŠŸæ”¶åˆ° ACKï¼Œè·³å‡ºé‡å‚³è¿´åœˆ
                             }
                             
-                            // ­Y¬° nack_flag==1 ©Î¶W®É (timeout_counter==0)¡A°j°é·|Ä~Äò°õ¦æ­«¶Ç
+                            // è‹¥ç‚º nack_flag==1 æˆ–è¶…æ™‚ (timeout_counter==0)ï¼Œè¿´åœˆæœƒç¹¼çºŒåŸ·è¡Œé‡å‚³
                             retry_count--;
                         }
                     }
@@ -179,7 +183,7 @@ void main(void)
                     else if(que[x]==ans[y]) c2++;
                 }
             }
-            flag=0;
+            flag=0;							
             SBUF=10*c1+c2;
             c1=0; c2=0;
         }
@@ -199,6 +203,9 @@ void uart_isr(void) interrupt 4
         RI = 0;
         if(SBUF=='s')
         { 
+						write_command_LCD(0x8F);
+						write_data_LCD('A');
+						delay(25);
 						s1=1; 
 						start=1; 
 						ques_r=ques;
@@ -208,29 +215,29 @@ void uart_isr(void) interrupt 4
 							delay(5); 
 						}
         }
-        // ±µ¦¬ºÝ¥[¤J ACK/NACK »P ÅçÃÒÅÞ¿è 
-        else if(SBUF == 'O') // ¦¬¨ì ACK (¦r¤¸ 'O')
+        // æŽ¥æ”¶ç«¯åŠ å…¥ ACK/NACK èˆ‡ é©—è­‰é‚è¼¯ 
+        else if(SBUF == 'O') // æ”¶åˆ° ACK (å­—å…ƒ 'O')
         {
            ack_flag = 1;
         }
-        else if(SBUF == 'E') // ¦¬¨ì NACK (¦r¤¸ 'E')
+        else if(SBUF == 'E') // æ”¶åˆ° NACK (å­—å…ƒ 'E')
         {
            nack_flag = 1;
         }
         else if((SBUF>=0x30 && SBUF<=0x39) || index2 == 4)
         {
-            if(index2 < 4) // ±µ¦¬«e 4 ­Ó¼Æ¦r
+            if(index2 < 4) // æŽ¥æ”¶å‰ 4 å€‹æ•¸å­—
             {
 							ans[index2] = SBUF;
 							index2++;
             }
-            else if(index2 == 4) // ±µ¦¬²Ä 5 ­Ó Byte (CheckSum) ¨Ã¶i¦æ¤ñ¹ï
+            else if(index2 == 4) // æŽ¥æ”¶ç¬¬ 5 å€‹ Byte (CheckSum) ä¸¦é€²è¡Œæ¯”å°
             {
 							unsigned char calc_check = ans[0] ^ ans[1] ^ ans[2] ^ ans[3];
 							
-							if(SBUF == calc_check) // ¸ê®Æ¥¿½TµL»~
+							if(SBUF == calc_check) // è³‡æ–™æ­£ç¢ºç„¡èª¤
 							{
-									SBUF = 'O'; // ¦^¶Ç ACK
+									SBUF = 'O'; // å›žå‚³ ACK
 									delay(5);
 									for(a=0;a<4;a++)
 									{
@@ -240,12 +247,12 @@ void uart_isr(void) interrupt 4
 									}
 									flag = 1;
 							}
-							else // ¸ê®Æ¦³»~©Îº|¦r¤¸
+							else // è³‡æ–™æœ‰èª¤æˆ–æ¼å­—å…ƒ
 							{
-									SBUF = 'E'; // ¦^¶Ç NACK¡A­n¨D­«¶Ç
+									SBUF = 'E'; // å›žå‚³ NACKï¼Œè¦æ±‚é‡å‚³
 									delay(5);
 							}
-							index2 = 0; // µL½×¦¨¥\¥¢±Ñ¡A±j¨î§@¬°ª¬ºA­«¸m¡A¨¾¤î¿ù¦ì
+							index2 = 0; // ç„¡è«–æˆåŠŸå¤±æ•—ï¼Œå¼·åˆ¶ä½œç‚ºç‹€æ…‹é‡ç½®ï¼Œé˜²æ­¢éŒ¯ä½
             }
         }
         
@@ -257,10 +264,34 @@ void uart_isr(void) interrupt 4
             write_data_LCD(c1+0x30); write_data_LCD('A');
             write_data_LCD(c2+0x30); write_data_LCD('B');
             delay(20);
+						if(c1 == 4 && c2 == 0)
+						{
+							 restart();
+						}
         }
     }
 }
-
+void restart(void)
+{
+	int i;
+	SPK = 0;
+	delay(100);
+	SPK = 1;
+	delay(100);
+	
+	start = 0;
+	m0=0;s1=0;
+	c1=0;c2=0;
+	index2 = 0; 
+	ques=0; ques_r=0;
+	for(i=0; i<4; i++)
+	{
+		que[i]=' ';
+		ans[i]=' ';
+		recei[i]=' ';
+	}
+	LCD_init();
+}	
 unsigned char getKB(unsigned char var)
 {
     switch (var)
@@ -305,37 +336,37 @@ void delay_us(unsigned int t)
     while (t--);
 }
 
-//¼g¸ê®Æ¨ìLCD°Æµ{¦¡
+//å¯«è³‡æ–™åˆ°LCDå‰¯ç¨‹å¼
 void write_data_LCD(char WDLCD)
 {
     LCD_Data = WDLCD;
-    LCD_RS = 1;  // RS=1 ¸ê®Æ¼È¦s¾¹
-    LCD_RW = 0;  // RW=0 ¼g¤J
+    LCD_RS = 1;  // RS=1 è³‡æ–™æš«å­˜å™¨
+    LCD_RW = 0;  // RW=0 å¯«å…¥
     LCD_E = 1;
-    delay_us(100);  //©µ¿ðµ¥°T¸¹Ã­©w
+    delay_us(100);  //å»¶é²ç­‰è¨Šè™Ÿç©©å®š
     LCD_E = 0;
-    delay_us(100);  //©µ¿ðµ¥°T¸¹³B¸Ì§¹²¦
+    delay_us(100);  //å»¶é²ç­‰è¨Šè™Ÿè™•è£¡å®Œç•¢
 }
 
-//¼g«ü¥O¨ìLCD°Æµ{¦¡
+//å¯«æŒ‡ä»¤åˆ°LCDå‰¯ç¨‹å¼
 void write_command_LCD(char WCLCD)
 {
     LCD_Data = WCLCD;
     LCD_RS = 0;
     LCD_RW = 0;
     LCD_E = 1;
-    delay_us(100);  //©µ¿ðµ¥°T¸¹Ã­©w
+    delay_us(100);  //å»¶é²ç­‰è¨Šè™Ÿç©©å®š
     LCD_E = 0;
-    delay_us(100);  //©µ¿ðµ¥°T¸¹³B¸Ì§¹²¦
+    delay_us(100);  //å»¶é²ç­‰è¨Šè™Ÿè™•è£¡å®Œç•¢
 }
 
-// LCDªì©l¤Æ
+// LCDåˆå§‹åŒ–
 void LCD_init(void)
 {
-    write_command_LCD(0x38);  //³]©wLCD¤¶­±8¦ì¤¸¡A2¦æ¡A5*7¦r«¬
-    write_command_LCD(0x06);  //³]©w¼g¸ê®Æ¦ÜLCD®É¡AÅã¥Ü¤£­n°Ê¡A´å¼Ð¦V¥k²¾°Ê
-    write_command_LCD(0x0F);  //³]©w¿Ã¹õÅã¥Ü¤Î´å¼Ð°{Ã{
+    write_command_LCD(0x38);  //è¨­å®šLCDä»‹é¢8ä½å…ƒï¼Œ2è¡Œï¼Œ5*7å­—åž‹
+    write_command_LCD(0x06);  //è¨­å®šå¯«è³‡æ–™è‡³LCDæ™‚ï¼Œé¡¯ç¤ºä¸è¦å‹•ï¼Œæ¸¸æ¨™å‘å³ç§»å‹•
+    write_command_LCD(0x0C);  //è¨­å®šèž¢å¹•é¡¯ç¤ºåŠæ¸¸æ¨™é—œé–‰
 
-    write_command_LCD(0x01);  //²M°£Åã¥Ü¾¹
+    write_command_LCD(0x01);  //æ¸…é™¤é¡¯ç¤ºå™¨
     delay_us(5000);
 }
